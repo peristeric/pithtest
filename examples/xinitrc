@@ -1,0 +1,22 @@
+#!/bin/sh
+#
+# Example ~/.xinitrc for PITH WM.  Start it with:
+#
+#     startx
+#
+# PITH WM needs no session helper, panel or desktop environment.
+
+# Load X resources for programs that use them (optional).
+[ -f "$HOME/.Xresources" ] && xrdb -merge "$HOME/.Xresources"
+
+# A plain dark desktop.  Add 'autostart xsetroot -solid black' to
+# ~/.pithwmrc if you prefer the window manager to do it.
+xsetroot -solid black 2>/dev/null
+
+# Uncomment to run a few programs on start-up.
+# xclock -geometry 120x120+40+40 &
+# xterm &
+
+# Replace this shell with the window manager so that PITH WM receives
+# SIGHUP and SIGHUP reloads its configuration.
+exec pithwm

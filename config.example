@@ -1,0 +1,110 @@
+# PITH WM configuration
+#
+# Copy this file to ~/.pithwmrc and change what you need.  Every line is
+# OPTION VALUE...  A line starting with # is a comment.  A bind or chord line
+# replaces the built-in with the same key or button pair; use the action
+# "none" to remove one.
+
+# ---------------------------------------------------------------- commands
+
+# The terminal started by the "term" action and by "spawn" with no arguments.
+terminal xterm
+
+# Run once at start-up, never again on reload.
+# autostart xsetroot -solid black
+
+# ------------------------------------------------------------- decorations
+
+decorations enabled
+title enabled
+title_position top
+title_align start
+title_height 12
+title_padding 4
+font fixed
+
+# Widths in pixels.  Set both to 0 to draw no frame at all.
+outer_border_width 1
+inner_border_width 1
+
+# ---------------------------------------------------------------- colours
+
+active_outer    #eeeeee
+active_inner    #777777
+inactive_outer  #555555
+inactive_inner  #333333
+title_active    #eeeeee
+title_inactive  #999999
+
+# The rectangle drawn by the "term" action.
+selection_colour #ffffff
+selection_width 2
+
+# Optional PNG theme directory (needs a build with libpng).
+# theme /home/user/.pithwm/theme
+theme none
+
+# --------------------------------------------------------------- the plane
+
+# drag:  a "scroll" chord drags the plane in any direction.
+# wheel: the wheel scrolls the plane vertically.
+scroll_mode drag
+scroll_step 64
+edge_scroll_threshold 64
+edge_scroll_speed 16
+
+# ----------------------------------------------------------------- focus
+
+spawn_under_cursor enabled
+focus_follow_mouse disabled
+center_on_focus disabled
+center_next_prev enabled
+
+# ------------------------------------------------------------------ misc
+
+animations disabled
+chord_timeout_ms 80
+term_selection enabled
+
+# Kill a window that does not support WM_DELETE_WINDOW.  Off by default:
+# killing loses the program's work.
+force_kill disabled
+
+# -------------------------------------------------------------- bindings
+
+bind super+shift q     quit
+bind super+shift r     reload
+
+bind super Return      spawn
+bind super Tab         next
+bind super+shift Tab   prev
+
+bind super f           fullscreen
+bind super j           jump
+bind super c           center
+
+bind super h           kbscroll left 256
+bind super l           kbscroll right 256
+bind super k           kbscroll up 256
+bind super m           kbscroll down 256
+
+bind super n           nudge right 32
+bind super p           nudge left 32
+bind super equal       grow right 32
+bind super minus       grow up 32
+
+# Mouse bindings.  These take the click from the application, so they need a
+# modifier.
+bind super m1          move
+bind super m3          resize
+
+# ---------------------------------------------------------------- chords
+#
+# hold FIRST, then press SECOND.  Order matters.
+
+chord 1 3 term
+chord 3 1 killwsel
+chord 3 2 scroll
+chord 2 1 move
+chord 2 3 resize
+chord 1 2 jump

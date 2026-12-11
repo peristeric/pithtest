@@ -1,0 +1,464 @@
+.\" PITH WM manual page
+.Dd December 11, 2026
+.Dt PITHWM 1
+.Os
+.Sh NAME
+.Nm pithwm
+.Nd scrollable floating X11 window manager driven by mouse chords
+.Sh SYNOPSIS
+.Nm
+.Op Fl c Ar file
+.Op Fl v
+.Op Fl h
+.Sh DESCRIPTION
+.Nm
+is a floating window manager for the X Window System.
+The desktop is an infinite plane: windows keep a position on it and the view
+scrolls over it, instead of switching between workspaces.
+There are no menus, title-bar buttons or panels.
+Window management uses mouse chords, keyboard bindings and mouse bindings,
+all of which run the same actions.
+.Pp
+Windows are reparented into a thin frame that
+.Nm
+draws itself; the title bar holds only the window title.
+The default appearance is monochrome and quiet, and every colour can be
+changed.
+.Pp
+Configuration is read from
+.Pa ~/.pithwmrc
+and can be reloaded without restarting.
+.Pp
+The options are as follows:
+.Bl -tag -width Ds
+.It Fl c Ar file , Fl -config Ar file
+Read
+.Ar file
+instead of
+.Pa ~/.pithwmrc .
+.It Fl v , Fl -version
+Print the version and exit.
+.It Fl h , Fl -help
+Print a usage summary and exit.
+.El
+.Sh THE DESKTOP PLANE
+Each managed window has 64-bit world coordinates and a size.
+The manager keeps a viewport, and the screen position of a window is its world
+position minus the viewport position.
+Scrolling therefore never moves a window on the plane; it moves the plane
+under the view.
+The plane is unlimited in both directions and is not a virtual root window:
+windows that fall completely outside the screen are unmapped and mapped again
+when the view returns.
+.Pp
+Scroll the view with
+.Cm kbscroll
+bindings, with a
+.Cm scroll
+chord, or with the wheel.
+Dragging a window to the edge of the screen scrolls the plane so that the
+window can be carried across it.
+.Pp
+.Cm center
+puts the focused window in the middle of the screen,
+.Cm next
+and
+.Cm prev
+walk through windows in creation order, and
+.Cm jump
+focuses the window nearest to the pointer.
+.Sh MOUSE CHORDS
+A chord is two mouse buttons pressed in sequence: hold the first, then press
+the second.
+Buttons are 1 (left), 2 (middle) and 3 (right).
+Order matters: 1 then 3 and 3 then 1 are different chords.
+A chord begins when the second button is pressed and ends when its buttons are
+released, so
+.Cm move ,
+.Cm resize
+and
+.Cm scroll
+run while the chord is held.
+.Pp
+Chords are set with
+.Cm chord
+lines.
+The defaults are:
+.Bl -tag -width "1 -> 2" -compact
+.It 1 -> 3
+.Cm term
+.It 3 -> 1
+.Cm killwsel
+.It 3 -> 2
+.Cm scroll
+.It 2 -> 1
+.Cm move
+.It 2 -> 3
+.Cm resize
+.It 1 -> 2
+.Cm jump
+.El
+.Pp
+Ordinary clicks are never taken from applications: a plain button press is
+not grabbed at all, so nothing has to be replayed.
+A press that is not part of a chord, or that is too old to be one according to
+.Cm chord_timeout_ms ,
+is returned to its original recipient with
+.Xr XAllowEvents 3
+.Pq Dv ReplayPointer .
+.Pp
+X11 activates a passive grab only on the first button press of a sequence, and
+not at all while another client holds the pointer through an implicit grab.
+A chord whose first press is delivered to an application window therefore
+cannot be completed by the window manager.
+As a result, chords are taken on window frames, title bars and the empty
+plane; inside the client area the first press belongs to the application.
+Use
+.Cm bind super m1 move
+or start the chord on the title bar to move a window from anywhere.
+.Sh WINDOW ACTIONS
+.Bl -tag -width Ds
+.It Cm move
+Move the window under the pointer with the pointer until the button is
+released.
+Dragging it to the edge of the screen scrolls the plane.
+.It Cm resize
+Resize the window under the pointer from the edge or corner nearest to the
+pointer, respecting minimum and maximum size hints.
+.It Cm scroll
+Drag the plane in any direction when
+.Cm scroll_mode
+is
+.Cm drag ;
+with
+.Cm wheel
+the wheel scrolls the view vertically.
+.It Cm kbscroll Ar direction Op Ar pixels
+Scroll the viewport by
+.Ar pixels
+(default
+.Cm scroll_step )
+in
+.Ar direction :
+.Cm left ,
+.Cm right ,
+.Cm up
+or
+.Cm down .
+.Cm left
+shows what is to the left, so the windows move right.
+.It Cm nudge Ar direction Op Ar pixels
+Move the focused window by
+.Ar pixels
+(default 32).
+.It Cm grow Ar direction Op Ar pixels
+Resize the focused window, keeping its top-left corner in place.
+.It Cm next , prev
+Focus the next or previous window in creation order, skipping windows that
+are hidden or destroyed.
+With
+.Cm center_next_prev
+the view is centred on it.
+.It Cm jump
+Focus the window whose centre is nearest to the pointer, skipping the focused
+one, and centre the view on it.
+Repeated calls walk outwards through nearby windows.
+.It Cm center
+Centre the view on the focused window.
+.It Cm fullscreen
+Toggle fullscreen for the focused window; decorations are suppressed, the
+window fills the screen, the previous geometry is saved and restored, and
+.Cm _NET_WM_STATE_FULLSCREEN
+is set.
+.It Cm killwsel
+Ask the window under the pointer to close through
+.Cm WM_DELETE_WINDOW .
+A window that does not support it is reported and left alone, unless
+.Cm force_kill
+is enabled.
+.It Cm fastkill
+The same for the focused window.
+.It Cm term
+Draw a selection rectangle; on release, start the configured terminal and
+place its window at the selected geometry.
+With
+.Cm term_selection disabled
+the terminal is started at once.
+.It Cm spawn Op Ar command Op Ar arguments ...
+Run a command with
+.Xr fork 2
+and
+.Xr execvp 3 ,
+without a shell.
+With no arguments the configured terminal is run.
+.It Cm reload
+Read the configuration file again.
+.It Cm quit
+Exit, reparenting every client to the root window.
+.It Cm none
+Do nothing; removes a binding or chord.
+.El
+.Pp
+A word in a binding or chord that is not an action name is run as a command.
+.Sh CONFIGURATION
+The configuration file holds one option per line: a key, whitespace, then the
+value.
+A line whose first non-blank character is
+.Sq #
+is a comment.
+Blank lines are ignored.
+Words may be quoted with double quotes or single quotes,
+and a backslash escapes the next character outside quotes.
+Colours are
+.Sq #rrggbb .
+Booleans are
+.Cm enabled
+or
+.Cm disabled .
+Unknown options are reported and ignored; a bad value for a known option
+makes the whole file invalid.
+.Pp
+A
+.Cm bind
+or
+.Cm chord
+line replaces the built-in with the same key or button pair.
+.Ss Options
+.Bl -tag -width "active_outer" -compact
+.It Cm terminal Ar command Op Ar arguments ...
+Terminal started by
+.Cm term
+and by a bare
+.Cm spawn .
+Default: xterm.
+.It Cm decorations Ar enabled|disabled
+Draw frames.  Default: enabled.
+.It Cm title Ar enabled|disabled
+Draw the title.  Default: enabled.
+.It Cm title_position Ar top|bottom|left|right
+Default: top.
+.It Cm title_align Ar start|center|end
+Default: start.
+.It Cm title_height Ar pixels
+Default: 12.
+.It Cm title_padding Ar pixels
+Default: 4.
+.It Cm font Ar name
+Xlib font name for titles.  Default: fixed.
+.It Cm outer_border_width Ar pixels
+The frame's X11 border.  Default: 1.
+.It Cm inner_border_width Ar pixels
+The border drawn inside the frame.  Default: 1.
+.It Cm active_outer , active_inner , inactive_outer , inactive_inner Ar colour
+Frame colours for focused and unfocused windows.
+.It Cm title_active , title_inactive Ar colour
+Title text colours.
+.It Cm selection_colour Ar colour
+Colour of the
+.Cm term
+selection rectangle.  Default: #ffffff.
+.It Cm selection_width Ar pixels
+Line width of that rectangle.  Default: 2.
+.It Cm scroll_mode Ar drag|wheel
+Default: drag.  In wheel mode only the wheel scrolls the view.
+.It Cm scroll_step Ar pixels
+Distance per scroll step.  Default: 64.
+.It Cm edge_scroll_threshold Ar pixels
+Distance from the screen edge at which dragging a window scrolls the plane.
+Default: 64.  0 disables it.
+.It Cm edge_scroll_speed Ar pixels
+Pixels per scroll step while dragging at the edge.  Default: 16.
+.It Cm spawn_under_cursor Ar enabled|disabled
+Place new windows with their top-left corner under the pointer, kept on
+screen.  Default: enabled.
+.It Cm focus_follow_mouse Ar enabled|disabled
+Default: disabled.
+.It Cm center_on_focus Ar enabled|disabled
+Default: disabled.
+.It Cm center_next_prev Ar enabled|disabled
+Centre the view on windows focused by
+.Cm next
+and
+.Cm prev .
+Default: enabled.
+.It Cm animations Ar enabled|disabled
+Accepted for compatibility; there is no animation engine in this version.
+.It Cm force_kill Ar enabled|disabled
+Let
+.Cm killwsel
+and
+.Cm fastkill
+fall back to
+.Xr XKillClient 3
+when a window does not support
+.Cm WM_DELETE_WINDOW .
+Default: disabled.
+.It Cm term_selection Ar enabled|disabled
+Draw a selection before starting the terminal.  Default: enabled.
+.It Cm chord_timeout_ms Ar milliseconds
+How long the first button may stay down and still start a chord.
+Default: 80.  0 disables the check.
+.It Cm theme Ar directory|none
+PNG decoration theme, when built with libpng.
+.El
+.Ss Bindings and chords
+.Bd -ragged -offset indent
+.Cm bind Ar modifiers key action Op Ar arguments ...
+.Cm chord Ar first second action Op Ar arguments ...
+.Ed
+.Pp
+.Ar modifiers
+is a
+.Sq +
+separated combination of
+.Cm super ,
+.Cm shift ,
+.Cm alt
+and
+.Cm ctrl ,
+or
+.Cm any .
+.Ar key
+is an X keysym name, or
+.Cm m1
+to
+.Cm m5
+for mouse buttons.
+A mouse binding needs a modifier.
+.Ar first
+and
+.Ar second
+are mouse button numbers and must differ.
+.Ss Autostart
+.Bd -ragged -offset indent
+.Cm autostart Ar command Op Ar arguments ...
+.Ed
+.Pp
+Run once at start-up, without a shell.
+Autostart lines are not run again on reload.
+.Sh DECORATION THEMES
+With libpng available, a theme directory contains
+.Pa active/ ,
+.Pa inactive/
+and
+.Pa info .
+Each image directory holds up to eight PNG files:
+.Pa top_left.png ,
+.Pa top.png ,
+.Pa top_right.png ,
+.Pa left.png ,
+.Pa right.png ,
+.Pa bottom_left.png ,
+.Pa bottom.png
+and
+.Pa bottom_right.png .
+Corners are drawn as they are; sides are repeated along the edge.
+A missing file leaves that part of the frame empty.
+.Pa info
+holds
+.Sq key = value
+pairs for the frame widths
+.Cm top ,
+.Cm left ,
+.Cm right
+and
+.Cm bottom .
+If no image loads,
+.Nm
+warns and uses simple decorations.
+.Sh RELOADING
+The configuration is reloaded by the
+.Cm reload
+action or by
+.Dv SIGHUP .
+The new file is parsed into a scratch copy first; if it is invalid, the errors
+are reported with line numbers and the previous configuration stays active.
+On success the bindings and chords are replaced, colours and decorations are
+re-read, and windows are redrawn.
+Autostart commands are not run again.
+.Sh ENVIRONMENT
+.Bl -tag -width PITHWM_CONFIG -compact
+.It Ev DISPLAY
+The X server to manage.
+.It Ev HOME
+Used to find
+.Pa ~/.pithwmrc .
+.It Ev PITHWM_CONFIG
+Alternative configuration file, as set by
+.Fl c .
+.It Ev PITHWM_DEBUG
+When set, print managed windows, fired chords and reloads to standard error.
+.El
+.Sh FILES
+.Bl -tag -width ~/.pithwmrc -compact
+.It Pa ~/.pithwmrc
+configuration file
+.It Pa config.example
+example configuration in the source tree
+.It Pa examples/xinitrc
+startx example in the source tree
+.El
+.Sh SIGNALS
+.Bl -tag -width SIGTERM -compact
+.It Dv SIGHUP
+Reload the configuration.
+.It Dv SIGTERM , SIGINT
+Exit, returning clients to the root window.
+.El
+.Sh EXAMPLES
+A small configuration:
+.Bd -literal -offset indent
+terminal         xterm
+chord_timeout_ms 80
+edge_scroll_speed 16
+
+bind  super        Return  spawn
+bind  super        Tab     next
+bind  super+shift  Tab     prev
+bind  super        j       jump
+bind  super        h       kbscroll left 256
+bind  super        l       kbscroll right 256
+bind  super        m1      move
+bind  super        m3      resize
+
+chord 1 3 term
+chord 3 1 killwsel
+chord 3 2 scroll
+chord 2 1 move
+chord 1 2 jump
+.Ed
+.Pp
+Reload it from a terminal:
+.Bd -literal -offset indent
+$ pkill -HUP pithwm
+.Ed
+.Sh SEE ALSO
+.Xr XAllowEvents 3 ,
+.Xr XGrabButton 3 ,
+.Xr X 7
+.Sh AUTHORS
+.An The PITH WM authors .
+.Sh CAVEATS
+.Nm
+is a reparenting window manager written in C99 against Xlib.
+It implements the basic ICCCM protocols
+.Pq Cm WM_PROTOCOLS , WM_DELETE_WINDOW , WM_TAKE_FOCUS , WM_NORMAL_HINTS , WM_TRANSIENT_FOR , WM_STATE
+and the essential EWMH properties
+.Pq Cm _NET_SUPPORTED , _NET_SUPPORTING_WM_CHECK , _NET_WM_NAME , _NET_ACTIVE_WINDOW , _NET_CLIENT_LIST , _NET_CLOSE_WINDOW , _NET_WM_STATE_FULLSCREEN .
+Only features that are implemented are advertised.
+.Pp
+There is no zoom.
+Scaling window contents needs a compositor or a different rendering model, so
+it is left for a future version rather than faked by resizing windows.
+There is no iconification: the plane replaces workspaces and icons.
+.Sh BUGS
+Chords cannot be taken inside client windows; see
+.Sx MOUSE CHORDS .
+.Pp
+The
+.Cm animations
+option has no effect in this version.
+.Pp
+The
+.Nx
+build was not tested for version 0.1.0.
